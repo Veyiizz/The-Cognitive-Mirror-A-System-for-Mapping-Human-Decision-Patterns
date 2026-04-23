@@ -1,0 +1,9 @@
+{
+  "name": "Liora - Cognitive Mirror",
+  "description": "A digital twin AI that maps your decision logic, providing soulful companionship and structured growth tasks.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": []
+}
