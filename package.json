@@ -1,10 +1,11 @@
 {
-  "name": "liora---cognitive-mirror",
+  "name": "the-cognitive-mirror",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:netlify": "netlify dev",
     "build": "vite build",
     "preview": "vite preview"
   },
@@ -15,8 +16,10 @@
     "react-dom": "^19.2.3"
   },
   "devDependencies": {
+    "@netlify/functions": "^2.8.2",
     "@types/node": "^22.14.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "netlify-cli": "^17.36.4",
     "typescript": "~5.8.2",
     "vite": "^6.2.0"
   }
