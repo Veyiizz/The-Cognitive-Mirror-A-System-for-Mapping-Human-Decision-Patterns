@@ -23,6 +23,21 @@ const fallback = (state: MirrorState): LioraResponse => ({
   newNodes: [],
 });
 
+const buildStatePayload = (state: MirrorState) => ({
+  language: state.language,
+  bias: state.bias,
+  emotionalStability: state.emotionalStability,
+  drivers: state.drivers,
+  switchTriggers: state.switchTriggers,
+  predictivePatterns: state.predictivePatterns,
+  nodes: (state.nodes ?? []).map((n) => ({
+    id: n.id,
+    label: n.label,
+    isActive: n.isActive,
+    connections: n.connections,
+  })),
+});
+
 export const generateLioraResponse = async (
   userInput: string,
   state: MirrorState,
@@ -39,6 +54,7 @@ export const generateLioraResponse = async (
         language: state.language,
         image,
         audioBase64,
+        state: buildStatePayload(state),
       }),
     });
 

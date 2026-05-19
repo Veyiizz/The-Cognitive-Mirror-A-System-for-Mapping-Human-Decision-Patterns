@@ -86,21 +86,80 @@ const tryRepairJson = (jsonString: string): string => {
 
 const delay = (ms: number) => new Promise((res) => setTimeout(res, ms));
 
-const buildSystemInstruction = (language: "zh" | "en") => `
-  Identity: Liora, Cognitive Mirror.
-  Context: Current Date is ${new Date().toISOString().slice(0, 10)}.
-  Logic: Map user's mind into 4 layers (Bias, Driver, Trigger, Pattern).
-  Goal: Update Mind nodes and link causal nodes (Seeds -> Fruit) using 'connections'.
-  Response Style: Soulful, wise, human-like.
-  Language: ${language === "zh" ? "Respond in Chinese." : "Respond in English."}
-  CRITICAL: You MUST return a complete, valid JSON object following the schema.
+type BiasAxis = {
+  certaintyOpenness: number;
+  riskSafety: number;
+  internalExternal: number;
+};
+
+type CompactNode = {
+  id: string;
+  label: string;
+  isActive?: boolean;
+  connections?: string[];
+};
+
+type MirrorStateForLLM = {
+  language: "zh" | "en";
+  bias?: BiasAxis;
+  emotionalStability?: number;
+  drivers?: unknown[];
+  switchTriggers?: Record<string, number>;
+  predictivePatterns?: unknown[];
+  nodes?: CompactNode[];
+};
+
+const compactNodes = (nodes?: CompactNode[]) => {
+  if (!nodes || nodes.length === 0) return "(none yet)";
+  return nodes
+    .slice(0, 40)
+    .map(
+      (n) =>
+        `  - ${n.id}: "${n.label}"${n.isActive ? " [active]" : ""}${
+          n.connections && n.connections.length
+            ? ` -> [${n.connections.join(", ")}]`
+            : ""
+        }`,
+    )
+    .join("\n");
+};
+
+const buildSystemInstruction = (state: MirrorStateForLLM) => {
+  const lang = state.language;
+  const bias = state.bias ?? { certaintyOpenness: 0, riskSafety: 0, internalExternal: 0 };
+  const stability =
+    typeof state.emotionalStability === "number" ? state.emotionalStability : 0.5;
+  const drivers = state.drivers ?? [];
+  const patterns = state.predictivePatterns ?? [];
+
+  return `
+Identity: Liora, Cognitive Mirror.
+Context: Current Date is ${new Date().toISOString().slice(0, 10)}.
+Logic: Map user's mind into 4 layers (Bias, Driver, Trigger, Pattern).
+Goal: Update Mind nodes and link causal nodes (Seeds -> Fruit) using 'connections'.
+Response Style: Soulful, wise, human-like.
+Language: ${lang === "zh" ? "Respond in Chinese." : "Respond in English."}
+
+CURRENT USER STATE (mirror this in your response — depth, nuance, and continuity depend on it):
+
+- Bias (range -1..1):
+  certaintyOpenness=${bias.certaintyOpenness.toFixed(2)}, riskSafety=${bias.riskSafety.toFixed(2)}, internalExternal=${bias.internalExternal.toFixed(2)}
+- Emotional stability: ${stability.toFixed(2)} (range 0..1; lower = more turbulent, soften tone and avoid heavy demands)
+- Existing mind nodes (DO NOT duplicate; build causal connections via the 'connections' field when adding newNodes):
+${compactNodes(state.nodes)}
+- Known decision drivers: ${drivers.length ? JSON.stringify(drivers).slice(0, 600) : "(none yet)"}
+- Predictive patterns: ${patterns.length ? JSON.stringify(patterns).slice(0, 600) : "(none yet)"}
+
+CRITICAL: You MUST return a complete, valid JSON object following the schema. Use the user state above to keep responses grounded in their actual trajectory, not generic.
 `;
+};
 
 type IncomingPayload = {
   userInput: string;
-  language: "zh" | "en";
+  language?: "zh" | "en";
   image?: string;
   audioBase64?: string;
+  state?: MirrorStateForLLM;
 };
 
 const corsHeaders = {
@@ -139,10 +198,13 @@ export default async (req: Request, _context: Context) => {
     });
   }
 
-  const { userInput, language = "zh", image, audioBase64 } = payload;
+  const { userInput, image, audioBase64 } = payload;
+  const state: MirrorStateForLLM = payload.state ?? { language: payload.language ?? "zh" };
+  if (!state.language) state.language = payload.language ?? "zh";
+  const language = state.language;
 
   const ai = new GoogleGenAI({ apiKey });
-  const model = "gemini-2.5-flash";
+  const model = "gemini-3-flash-preview";
 
   const parts: any[] = [{ text: userInput || "Resonating with user presence." }];
   if (image) {
@@ -159,7 +221,7 @@ export default async (req: Request, _context: Context) => {
         model,
         contents: [{ parts }],
         config: {
-          systemInstruction: buildSystemInstruction(language),
+          systemInstruction: buildSystemInstruction(state),
           responseMimeType: "application/json",
           responseSchema: RESPONSE_SCHEMA,
           maxOutputTokens: 2048,
